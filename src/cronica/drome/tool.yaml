@@ -1,0 +1,33 @@
+apiVersion: drome/v0
+kind: Tool
+metadata: { name: cronica }
+spec:
+  calls:
+    status: { class: reads }
+    view: { class: reads }
+    messages: { class: reads }
+    # stop and unlisten read, so that they never wait for an approval: they can only end a recording or a listening.
+    stop: { class: reads }
+    unlisten: { class: reads }
+    # Taking a picture changes nothing, but it may show a person and what they keep private: it acts, so
+    # that an owner can reserve the risk class for a person's approval.
+    photo:
+      class: acts
+      riskClass: capture-person
+      idempotencyKey: supported
+      compensation: { reason: "What was captured has been seen; deleting the file does not undo that." }
+    record:
+      class: acts
+      riskClass: capture-person
+      idempotencyKey: supported
+      compensation: { reason: "What was captured has been seen and heard; deleting the file does not undo that." }
+    listen:
+      class: acts
+      riskClass: capture-person
+      idempotencyKey: supported
+      compensation: { reason: "What was said has been heard; forgetting it does not undo that." }
+    say:
+      class: acts
+      riskClass: message-person
+      idempotencyKey: supported
+      compensation: { reason: "The person has heard it; what was said aloud cannot be taken back." }

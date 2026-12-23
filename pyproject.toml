@@ -1,0 +1,24 @@
+[project]
+name = "cronica"
+version = "0.5.4"
+description = "Takes photos, video and sound of a Windows computer's screen, camera and microphone, as an MCP server made for drome"
+requires-python = ">=3.12"
+# mcp is pinned exactly: serve.py adjusts one error of that version (names_both_revisions).
+dependencies = ["mcp==2.3.0", "starlette>=1.10,<2", "uvicorn>=0.54,<1", "numpy>=2", "soundcard>=0.4.5", "sounddevice>=0.5",
+                "faster-whisper>=1.2"]
+
+[project.optional-dependencies]
+test = ["pytest", "pytest-xdist", "httpx"]
+
+[project.scripts]
+cronica = "cronica.serve:main"
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+cronica = ["drome/*.yaml", "drome/skills/*/*.md"]
