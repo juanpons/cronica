@@ -116,6 +116,9 @@ does not send the token.
 - While it listens, it also writes down other voices it can hear, such as a television in the next room.
 - A camera gives its largest size up to 1080p that it offers at 24 pictures a second. In a dim room it may
   give fewer pictures.
+- Windows gives a camera to one program at a time. To use it while Teams, Zoom or another has it, switch on *Allow
+  multiple apps to use camera at the same time* in its advanced options, in *Settings > Bluetooth & devices >
+  Cameras* (Windows 11 24H2 or later). Windows then chooses the size, 1280x720 for a Logitech C270.
 
 ## Development
 

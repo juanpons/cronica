@@ -158,6 +158,69 @@ def test_best_size():
     assert dev.best_size("Could not run graph") is None
 
 
+SHARED = '  pixel_format=bgr24  min s=640x360 fps=30 max s=640x360 fps=30\n'
+
+
+def test_is_shared():
+    from cronica.shared import is_shared
+    own = "  pixel_format=yuyv422  min s=640x360 fps=5 max s=640x360 fps=30\n"
+    assert is_shared(SHARED) and not is_shared(own) and not is_shared(own + SHARED) and not is_shared("in use")
+    assert not is_shared("  vcodec=mjpeg  min s=640x360 fps=5 max s=640x360 fps=30\n" + SHARED)
+
+
+@pytest.fixture
+def shared_camera(tmp_path, monkeypatch):
+    """(a recorder of a camera Windows shares, what became of the camera)."""
+    from cronica import shared
+    seen = []
+
+    def pictures(index, width, height):
+        seen.append(("opened", index, width, height))
+        try:
+            for i in range(1500):
+                yield bytes([60 + i % 100]) * (width * height) + bytes([128]) * (width * height // 2)
+                time.sleep(1 / 30)
+        finally:
+            seen.append("left")
+    asked = lambda *a, **k: (1, SHARED) if "-list_options" in a else ffmpeg(*a, **k)  # noqa: E731
+    ffmpeg = dev.ffmpeg
+    monkeypatch.setattr(dev, "ffmpeg", asked)
+    monkeypatch.setattr(shared, "pictures", pictures)
+    r = Recorder(Devices(simulated=["microphone"]), tmp_path)
+    monkeypatch.setattr(r.devices, "cameras", lambda: ["Other", "Cam"])
+    yield r, seen
+    r.close()
+
+
+def test_a_photo_of_a_shared_camera(shared_camera):
+    r, seen = shared_camera
+    told, path, shown = r.photo("camera", camera="Cam")
+    assert told["device"] == "Cam" and path.stat().st_size and shown[:2] == b"\xff\xd8"
+    assert until(lambda: seen == [("opened", 1, 640, 360), "left"], 5)  # The camera is free again.
+
+
+def test_a_recording_of_a_shared_camera_while_it_is_watched(shared_camera):
+    r, seen = shared_camera
+    live = r.live["camera"]
+    live.watch()
+    assert live.frames.after(0, 15)
+    key = r.record(2, "camera", "microphone", camera="Cam")["recording"]
+    told = r.view(key, 30)
+    assert told["state"] == "completed" and told["seconds"] == pytest.approx(2, abs=0.7)
+    assert live.frames.after(live.frames.count, 15)  # It goes on after the recording.
+    live.unwatch()
+    assert until(lambda: seen.count("left") == 3 == len(seen) - 3, 5)
+
+
+def test_a_shared_camera_nobody_reads_is_not_opened(shared_camera, monkeypatch):
+    from cronica import shared
+    monkeypatch.setattr(shared, "OPENS_WITHIN", 0.2)
+    r, seen = shared_camera
+    r.devices.camera_input("Cam")
+    time.sleep(0.6)
+    assert not seen
+
+
 SOCKET, WEBCAM, REMOTE = "Microfone (Realtek HD Audio Mic input)", "Microfone (HD Webcam C270)", "Remote Audio"
 
 

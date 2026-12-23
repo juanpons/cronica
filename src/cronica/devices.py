@@ -7,6 +7,8 @@ import threading
 import time
 import wave
 
+from cronica import shared
+
 SOURCES = ("screen", "camera", "microphone", "system")
 RATE, BLOCK = 48000, 4800
 # No console window, and a Ctrl+C in cronica's own is not ffmpeg's: cronica ends it, so that its file is whole.
@@ -146,14 +148,19 @@ class Devices:
                 "-i", "desktop"], f"display {display}"
 
     def camera_input(self, name):
-        camera = pick("camera", name, self.cameras())
+        there = self.cameras()
+        camera = pick("camera", name, there)
         if "camera" in self.simulated:
             return ["-re", "-f", "lavfi", "-i", "testsrc=size=640x480:rate=30"], camera
-        if camera not in self._sizes:  # Left to itself, a camera gives its default, often 640x480.
-            size = best_size(ffmpeg("-list_options", "true", "-f", "dshow", "-i", f"video={camera}", timeout=20)[1])
-            if size is None:  # It may be in use: it is asked again the next time.
-                return ["-f", "dshow", "-rtbufsize", "256M", "-i", f"video={camera}"], camera
+        # Asked each time, as Windows' sharing of the camera, which changes it all, may have been switched.
+        options = ffmpeg("-list_options", "true", "-f", "dshow", "-i", f"video={camera}", timeout=20)[1]
+        size = best_size(options)
+        if size and shared.is_shared(options):
+            return shared.feed(there.index(camera), *size), camera
+        if size:
             self._sizes[camera] = size
+        if camera not in self._sizes:  # Left to itself, a camera gives its default, often 640x480.
+            return ["-f", "dshow", "-rtbufsize", "256M", "-i", f"video={camera}"], camera
         w, h = self._sizes[camera]
         return ["-f", "dshow", "-rtbufsize", "256M", "-video_size", f"{w}x{h}", "-i", f"video={camera}"], camera
 
